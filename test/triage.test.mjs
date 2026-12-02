@@ -39,13 +39,23 @@ test('returns a validated result', async () => {
 });
 
 test('sends model failures to manual review', async () => {
-  for (const marker of ['[error]', '[bad-json]', '[bad-topic]', '[empty-draft]', '[timeout]']) {
-    const start = performance.now();
+  for (const marker of ['[error]', '[bad-json]', '[bad-topic]', '[empty-draft]']) {
     assert.deepEqual(await request(JSON.stringify({ text: marker })), [200, {
       status: 'manual_review', topic: null, draft: null
-    }]);
-    if (marker === '[timeout]') assert.ok(performance.now() - start < 1000);
+    }], marker);
   }
+});
+
+test('returns manual review within the timeout budget', async () => {
+  const httpSlackMs = 150;
+  const maxResponseMs = 300 + httpSlackMs;
+  const start = performance.now();
+  const response = await request(JSON.stringify({ text: '[timeout]' }));
+  const elapsedMs = performance.now() - start;
+
+  assert.deepEqual(response, [200, { status: 'manual_review', topic: null, draft: null }]);
+  assert.ok(elapsedMs <= maxResponseMs,
+    `Expected manual review within ${maxResponseMs} ms, got ${Math.round(elapsedMs)} ms`);
 });
 
 test('clears an earlier draft when a request needs manual review', async () => {
